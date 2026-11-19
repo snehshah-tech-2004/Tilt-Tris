@@ -63,13 +63,6 @@ void setRow(uint8_t row, const uint8_t* buffer) {
     MAX_PORT |= (1 << MAX_CS); // Set CS high (latch)
 }
 
-void clearDisplay(void) {
-    uint8_t empty[NUM_DEVICES] = {0};
-    for (uint8_t row = 0; row < 8; row++) {
-        setRow(row, empty);
-    }
-}
-
 void setIntensity(uint8_t intensity) {
     if (intensity > 15) intensity = 15; // Intensity range is 0-15
     sendAll(REG_INTENSITY, intensity);
@@ -100,6 +93,32 @@ void setPixel(uint8_t* fb, uint8_t row, uint8_t col){
     uint8_t index  = digit * NUM_DEVICES + module;
 
     fb[index] |= mask;
+}
+
+void clearPixel(uint8_t* fb, uint8_t row, uint8_t col){
+    if (row > 31 || col > 7) return; 
+    uint8_t module = 3 - (row / 8);
+    uint8_t r = row % 8;
+    uint8_t mask   = 1 << (7 - r); 
+    uint8_t digit  = 7 - col;
+    uint8_t index  = digit * NUM_DEVICES + module;
+
+    fb[index] &= ~mask;
+}
+
+bool getPixel(uint8_t* fb, uint8_t row, uint8_t col){
+    if (row > 31 || col > 7) return; 
+    uint8_t module = 3 - (row / 8);
+    uint8_t r = row % 8;
+    uint8_t mask   = 1 << (7 - r); 
+    uint8_t digit  = 7 - col;
+    uint8_t index  = digit * NUM_DEVICES + module;
+
+    return (fb[index] & mask) != 0;
+}
+
+void clearScreen(uint8_t* fb){
+    for (uint8_t i = 0; i < 8 * NUM_DEVICES; i++) fb[i] = 0;
 }
 
 #endif
