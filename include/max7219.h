@@ -3,6 +3,7 @@
 
 #include <avr/io.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 // MAX7219 register addresses
 #define REG_NOOP        0x00
@@ -68,6 +69,13 @@ void setIntensity(uint8_t intensity) {
     sendAll(REG_INTENSITY, intensity);
 }
 
+void clearDisplay(void) {
+    uint8_t empty[NUM_DEVICES] = {0};
+    for (uint8_t row = 0; row < 8; row++) {
+        setRow(row, empty);
+    }
+}
+
 void ledmatrix8x8_init(void) {
     SPI_Init();
     sendAll(REG_DISPLAYTEST, 0x00); // Normal Mode
@@ -107,7 +115,7 @@ void clearPixel(uint8_t* fb, uint8_t row, uint8_t col){
 }
 
 bool getPixel(uint8_t* fb, uint8_t row, uint8_t col){
-    if (row > 31 || col > 7) return; 
+    if (row > 31 || col > 7) return false; 
     uint8_t module = 3 - (row / 8);
     uint8_t r = row % 8;
     uint8_t mask   = 1 << (7 - r); 
@@ -119,6 +127,25 @@ bool getPixel(uint8_t* fb, uint8_t row, uint8_t col){
 
 void clearScreen(uint8_t* fb){
     for (uint8_t i = 0; i < 8 * NUM_DEVICES; i++) fb[i] = 0;
+}
+
+void drawBorder(uint8_t* fb){
+    for (int i = 0; i <= 31; i++){
+        setPixel(fb, i, 0);
+        setPixel(fb, i, 7);
+    }
+    for (int j = 0; j <= 7; j++){
+        setPixel(fb, 0, j);
+        setPixel(fb, 31, j);
+    }
+}
+
+void drawRectangle(uint8_t* fb, uint8_t row, uint8_t col, uint8_t width, uint8_t height){
+    for (int i = 0; i < width; i++){
+        for (int j = 0; j < height; j++){
+            setPixel(fb, row + i, col + j);
+        }
+    }
 }
 
 #endif
