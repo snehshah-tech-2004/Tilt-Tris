@@ -9,14 +9,14 @@ int main(void) {
 
     // 2. 32x8 screen buffer (8 rows x 4 modules = 32 bytes)
     uint8_t screen[32] = {0};
-
-    screen[0] = 0b00000001;  // Row 0, Column 0
-    screen[4] = 0b00000001;  // Row 0, Column 1
-    screen[8] = 0b00000001;  // Row 0, Column 2
-    screen[12] = 0b00000001; // Row 0, Column 3
+    setPixel(screen, 0, 0);
+    setPixel(screen, 0, 7);
+    setPixel(screen, 31, 0);
+    setPixel(screen, 31, 7);
 
     // 3. Push buffer to LED matrix
     updateDisplay(screen);
+
     while (1) {
 
     }

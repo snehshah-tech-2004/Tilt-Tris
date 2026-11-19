@@ -91,4 +91,15 @@ void updateDisplay(const uint8_t* frameBuffer) {
     }
 }
 
+void setPixel(uint8_t* fb, uint8_t row, uint8_t col){
+    if (row > 31 || col > 7) return; 
+    uint8_t module = 3 - (row / 8);
+    uint8_t r = row % 8;
+    uint8_t mask   = 1 << (7 - r); 
+    uint8_t digit  = 7 - col;
+    uint8_t index  = digit * NUM_DEVICES + module;
+
+    fb[index] |= mask;
+}
+
 #endif
