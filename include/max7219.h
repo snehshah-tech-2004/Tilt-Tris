@@ -4,6 +4,8 @@
 #include <avr/io.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <util/delay.h>
+#include <string.h>
 
 // MAX7219 register addresses
 #define REG_NOOP        0x00
@@ -145,6 +147,95 @@ void drawRectangle(uint8_t* fb, uint8_t row, uint8_t col, uint8_t width, uint8_t
         for (int j = 0; j < height; j++){
             setPixel(fb, row + i, col + j);
         }
+    }
+}
+
+void movePixel(uint8_t* fb, uint8_t frow, uint8_t fcol, uint8_t trow, uint8_t tcol){
+    if (getPixel(fb, frow, fcol)){
+        setPixel(fb, trow, tcol);
+        clearPixel(fb, frow, fcol);
+    }
+}
+
+void dropDot(uint8_t* fb, uint8_t col, uint16_t delayMs){
+    while(1){
+        for (int i = 0; i <= 31; i++){
+            setPixel(fb, i, col);
+            updateDisplay(fb);
+            _delay_ms(delayMs);
+            clearPixel(fb, i, col);
+            updateDisplay(fb);
+        }
+    }
+}
+
+void scrollDown(uint8_t* fb){
+    for (int i = 30; i >= 0; i--){
+        for (int j = 0; j <= 7; j++){
+            if (getPixel(fb, i, j)){
+                setPixel(fb, i+1, j);
+            }
+            else {
+                clearPixel(fb, i+1, j);
+            }
+        }
+    }
+    for (int j = 0; j <= 7; j++){
+        clearPixel(fb, 0, j);
+    }
+}
+
+void scrollUp(uint8_t* fb){
+    for (int i = 1; i <= 31; i++){
+        for (int j = 0; j <= 7; j++){
+            if (getPixel(fb, i, j)){
+                setPixel(fb, i-1, j);
+            }
+            else {
+                clearPixel(fb, i-1, j);
+            }
+        }
+    }
+    for (int j = 0; j <= 7; j++){
+        clearPixel(fb, 31, j);
+    }
+}
+
+void scrollRight(uint8_t* fb){
+    for (int i = 0; i <= 31; i++){
+        for (int j = 6; j >= 0; j--){
+            if (getPixel(fb, i, j)){
+                setPixel(fb, i, j+1);
+            }
+            else {
+                clearPixel(fb, i, j+1);
+            }
+        }
+    }
+    for (int i = 0; i <= 31; i++){
+        clearPixel(fb, i, 0);
+    }
+}
+
+void scrollLeft(uint8_t* fb){
+    for (int i = 0; i <= 31; i++){
+        for (int j = 1; j <= 7; j++){
+            if (getPixel(fb, i, j)){
+                setPixel(fb, i, j-1);
+            }
+            else {
+                clearPixel(fb, i, j-1);
+            }
+        }
+    }
+    for (int i = 0; i <= 31; i++){
+        clearPixel(fb, i, 7);
+    }
+}
+
+void deleteRow(uint8_t* fb, uint8_t row){
+    for (int i = 0; i <= 7; i++){
+        clearPixel(fb, row, i);
     }
 }
 
