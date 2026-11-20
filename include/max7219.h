@@ -157,12 +157,12 @@ void movePixel(uint8_t* fb, uint8_t frow, uint8_t fcol, uint8_t trow, uint8_t tc
     }
 }
 
-void dropDot(uint8_t* fb, uint8_t col, uint16_t delayMs){
+void dropDot(uint8_t* fb, uint8_t col){
     while(1){
         for (int i = 0; i <= 31; i++){
             setPixel(fb, i, col);
             updateDisplay(fb);
-            _delay_ms(delayMs);
+            _delay_ms(100);
             clearPixel(fb, i, col);
             updateDisplay(fb);
         }
@@ -236,6 +236,19 @@ void scrollLeft(uint8_t* fb){
 void deleteRow(uint8_t* fb, uint8_t row){
     for (int i = 0; i <= 7; i++){
         clearPixel(fb, row, i);
+    }
+    for (int i = row - 1; i >= 0; i--){
+        for (int j = 0; j <= 7; j++){
+            if (getPixel(fb, i, j)){
+                setPixel(fb, i+1, j);
+            }
+            else {
+                clearPixel(fb, i+1, j);
+            }
+        }
+    }
+    for (int j = 0; j <= 7; j++){
+        clearPixel(fb, 0, j);
     }
 }
 

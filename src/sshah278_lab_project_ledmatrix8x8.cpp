@@ -17,14 +17,17 @@ int main(void) {
 
     // 3. Push buffer to LED matrix
     // updateDisplay(screen);
-    drawRectangle(screen, 2, 4, 4, 4);
+    drawRectangle(screen, 2, 2, 4, 4);
+    
+    updateDisplay(screen);
+
     deleteRow(screen, 3);
     updateDisplay(screen);
 
     while (1) {
         
-        _delay_ms(1000);
-        scrollDown(screen);
-        updateDisplay(screen);
+        // _delay_ms(1000);
+        // scrollDown(screen);
+        // updateDisplay(screen);
     }
 }
