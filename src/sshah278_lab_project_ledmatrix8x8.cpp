@@ -20,11 +20,13 @@
 
 //TODO: declare variables for cross-task communication
 uint8_t screen[32] = {0};
-static uint8_t col = 3;
-static uint8_t row = 0;
+static uint8_t col1 = 2;
+static uint8_t col2 = 5;
+static uint8_t row1 = 0;
+static uint8_t row2 = 0;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 1
+#define NUM_TASKS 2
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -35,8 +37,10 @@ typedef struct _task{
 } task;
 
 //TODO: Define Periods for each task
-const unsigned long DROP_PERIOD = 500;
-const unsigned long GCD_PERIOD = DROP_PERIOD;
+const unsigned long DROP_PERIOD_1 = 200;
+const unsigned long DROP_PERIOD_2 = 400;
+
+const unsigned long GCD_PERIOD = findGCD(DROP_PERIOD_1, DROP_PERIOD_2);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -44,8 +48,10 @@ task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 // (1) enums and
 // (2) tick functions
 
-enum DropDot_States {init, fall} dot_state;
-int DropDot_Tick(int state);
+enum DropDot_States_1 {init1, fall1} dot_state_1;
+int DropDot_Tick_1(int state);
+enum DropDot_States_2 {init2, fall2} dot_state_2;
+int DropDot_Tick_2(int state);
 
 void TimerISR() {
   //TODO: sample inputs here
@@ -78,11 +84,15 @@ int main(void) {
     // tasks[0].elapsedTime = ...
     // tasks[0].TickFct = &task1_tick_function;
 
-    tasks[i].state = init;
-    tasks[i].period = DROP_PERIOD;
+    tasks[i].state = init1;
+    tasks[i].period = DROP_PERIOD_1;
     tasks[i].elapsedTime = tasks[i].period;
-    tasks[i].TickFct = &DropDot_Tick;
+    tasks[i].TickFct = &DropDot_Tick_1;
     ++i;
+    tasks[i].state = init2;
+    tasks[i].period = DROP_PERIOD_2;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &DropDot_Tick_2;
 
     TimerSet(GCD_PERIOD);
     TimerOn();
@@ -95,33 +105,68 @@ int main(void) {
     return 0;
 }
 
-int DropDot_Tick(int state){
+int DropDot_Tick_2(int state){
     switch (state){
-        case init:
-            if (col <= 7){
-                state = fall;
+        case init2:
+            if (col2 <= 7){
+                state = fall2;
             }
             break;
-        case fall:
-            state = fall;
+        case fall2:
+            state = fall2;
             break;
         default:
-            state = init;
+            state = init2;
             break;
     }
 
     switch (state){
-        case init:
+        case init2:
             break;
-        case fall:
-            clearPixel(screen, row, col);
-            if (row <= 30){
-                row = row + 1;
+        case fall2:
+            clearPixel(screen, row2, col2);
+            if (row2 <= 30){
+                row2 = row2 + 1;
             }
             else{
-                row = 0;
+                row2 = 0;
             }
-            setPixel(screen, row, col);
+            setPixel(screen, row2, col2);
+            updateDisplay(screen);
+            break;
+        default:
+            break;
+    }
+    return state;
+}
+
+int DropDot_Tick_1(int state){
+    switch (state){
+        case init1:
+            if (col1 <= 7){
+                state = fall1;
+            }
+            break;
+        case fall1:
+            state = fall1;
+            break;
+        default:
+            state = init1;
+            break;
+    }
+
+    switch (state){
+        case init1:
+            break;
+        case fall1:
+            clearPixel(screen, row1, col1);
+            if (row1 <= 30){
+                row1 = row1 + 1;
+            }
+            else{
+                row1 = 0;
+            }
+            setPixel(screen, row1, col1);
             updateDisplay(screen);
             break;
         default:
