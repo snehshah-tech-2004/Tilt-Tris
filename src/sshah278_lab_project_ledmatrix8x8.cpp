@@ -20,9 +20,10 @@
 
 //TODO: declare variables for cross-task communication
 uint8_t screen[32] = {0};
+static uint8_t col = 3;
+static uint8_t row = 0;
 
 // TODO: Change this depending on which exercise you are doing.
-// Exercise 3: 7 tasks
 #define NUM_TASKS 1
 
 //Task struct for concurrent synchSMs implmentations
@@ -34,9 +35,8 @@ typedef struct _task{
 } task;
 
 //TODO: Define Periods for each task
-// e.g. const unsigned long TASK1_PERIOD = <PERIOD>
-const unsigned long PERIOD = 100;
-const unsigned long GCD_PERIOD = PERIOD;
+const unsigned long DROP_PERIOD = 500;
+const unsigned long GCD_PERIOD = DROP_PERIOD;
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -44,8 +44,8 @@ task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 // (1) enums and
 // (2) tick functions
 
-enum LCD_States {init, p1, p2} lcd_state;
-int LCD_Tick(int state);
+enum DropDot_States {init, fall} dot_state;
+int DropDot_Tick(int state);
 
 void TimerISR() {
   //TODO: sample inputs here
@@ -60,9 +60,9 @@ void TimerISR() {
 
 int main(void) {
     //TODO: initialize all your inputs and ouputs
-    DDRC |= 0b00001111;   // vrx, vry, in1, in2, in3, in4
-    DDRB |= 0b00111110;   // lcd, servo
-    DDRD |= 0b01001100;   // lcd, buttons, buzzer
+    DDRC |= 0b00000000;   // 
+    DDRB |= 0b00101100;   // CLK, CS Din
+    DDRD |= 0b00000000;   // 
 
     PORTC |= 0b00000000;  //
     PORTB |= 0b00000000;  //
@@ -70,7 +70,7 @@ int main(void) {
 
     unsigned char i = 0;
     ledmatrix8x8_init();
-    setIntensity(1);
+    setIntensity(5);
 
     //TODO: Initialize tasks here
     // e.g. tasks[0].period = TASK1_PERIOD
@@ -79,9 +79,9 @@ int main(void) {
     // tasks[0].TickFct = &task1_tick_function;
 
     tasks[i].state = init;
-    tasks[i].period = LCD_PERIOD;
+    tasks[i].period = DROP_PERIOD;
     tasks[i].elapsedTime = tasks[i].period;
-    tasks[i].TickFct = &LCD_Tick;
+    tasks[i].TickFct = &DropDot_Tick;
     ++i;
 
     TimerSet(GCD_PERIOD);
@@ -95,8 +95,39 @@ int main(void) {
     return 0;
 }
 
-int LCD_Tick(int state) {
+int DropDot_Tick(int state){
+    switch (state){
+        case init:
+            if (col <= 7){
+                state = fall;
+            }
+            break;
+        case fall:
+            state = fall;
+            break;
+        default:
+            state = init;
+            break;
+    }
 
+    switch (state){
+        case init:
+            break;
+        case fall:
+            clearPixel(screen, row, col);
+            if (row <= 30){
+                row = row + 1;
+            }
+            else{
+                row = 0;
+            }
+            setPixel(screen, row, col);
+            updateDisplay(screen);
+            break;
+        default:
+            break;
+    }
+    return state;
 }
 
 // #include <avr/io.h>

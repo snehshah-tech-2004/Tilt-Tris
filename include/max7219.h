@@ -39,7 +39,11 @@ void SPI_Init(void){
     MAX_PORT |= (1 << MAX_CS); // Set CS high (inactive)
 
     // Enable SPI, Set as Master, and Set Clock Rate (fck/16)
-    SPCR = (1 << SPE) | (1 << MSTR) | (1 << SPR0);
+    // SPCR = (1 << SPE) | (1 << MSTR) | (1 << SPR0);
+
+    // Enable SPI, Set as Master, and Set Clock Rate (fck/2)
+    SPCR |= 0b01010000;
+    SPSR = (1 << SPI2X);
 }
 
 void sendByte(uint8_t data){
