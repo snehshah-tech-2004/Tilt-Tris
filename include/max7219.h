@@ -7,7 +7,7 @@
 #include <util/delay.h>
 #include <string.h>
 
-// MAX7219 register addresses
+// MAX7219 reg addresses
 #define REG_NOOP        0x00
 #define REG_DIGIT0      0x01
 #define REG_DIGIT1      0x02
@@ -23,7 +23,7 @@
 #define REG_SHUTDOWN    0x0C
 #define REG_DISPLAYTEST 0x0F
 
-// SPI Pin Configurations (ATmega328P)
+// SPI Pin Config
 #define MAX_DDR         DDRB
 #define MAX_PORT        PORTB
 #define MAX_CS          PB2
@@ -39,7 +39,7 @@ void SPI_Init(void){
     MAX_PORT |= (1 << MAX_CS); // Set CS high (inactive)
 
     // Enable SPI, Set as Master, and Set Clock Rate (fck/16)
-    // SPCR = (1 << SPE) | (1 << MSTR) | (1 << SPR0);
+    // SPCR = (1 << SPE) | (1 << MSTR) | (1 << SPR0); // Not needed as it is slow
 
     // Enable SPI, Set as Master, and Set Clock Rate (fck/2)
     SPCR |= 0b01010000;
@@ -47,8 +47,8 @@ void SPI_Init(void){
 }
 
 void sendByte(uint8_t data){
-    SPDR = data; // Load data into the SPI data register
-    while (!(SPSR & (1 << SPIF))); // Waiting for transmission to complete
+    SPDR = data; // Loading data into the SPI data reg
+    while (!(SPSR & (1 << SPIF))); // Waiting for datatransmission to complete
 }
 
 void sendAll(uint8_t reg, uint8_t data) {
@@ -64,14 +64,14 @@ void setRow(uint8_t row, const uint8_t* buffer) {
     if (row > 7) return; // Invalid row
     MAX_PORT &= ~(1 << MAX_CS); // Set CS low (active)
     for (int8_t i = NUM_DEVICES - 1; i >= 0; i--) {
-        sendByte(row + 1); // MAX7219 rows are 1-indexed
+        sendByte(row + 1); // MAX7219 rows are 1+
         sendByte(buffer[i]);
     }
     MAX_PORT |= (1 << MAX_CS); // Set CS high (latch)
 }
 
 void setIntensity(uint8_t intensity) {
-    if (intensity > 15) intensity = 15; // Intensity range is 0-15
+    if (intensity > 15) intensity = 15; // Intensity range 0-15
     sendAll(REG_INTENSITY, intensity);
 }
 
@@ -86,10 +86,10 @@ void ledmatrix8x8_init(void) {
     SPI_Init();
     sendAll(REG_DISPLAYTEST, 0x00); // Normal Mode
     sendAll(REG_DECODE, 0x00); // No BCD decode
-    sendAll(REG_SCANLIMIT, 0x07);  // All 8 rows
-    sendAll(REG_INTENSITY, 0x0F);   // Max intensity
-    sendAll(REG_SHUTDOWN, 0x01);    // Turn on display
-    clearDisplay();                 // Clear the display
+    sendAll(REG_SCANLIMIT, 0x07); // All 8 rows
+    sendAll(REG_INTENSITY, 0x0F); // Max intensity
+    sendAll(REG_SHUTDOWN, 0x01); // Turn on display
+    clearDisplay(); // Clear the display
 }
 
 void updateDisplay(const uint8_t* frameBuffer) {

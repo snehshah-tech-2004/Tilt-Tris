@@ -26,7 +26,7 @@ static uint8_t row1 = 0;
 static uint8_t row2 = 0;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 2
+#define NUM_TASKS 3
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -39,8 +39,9 @@ typedef struct _task{
 //TODO: Define Periods for each task
 const unsigned long DROP_PERIOD_1 = 200;
 const unsigned long DROP_PERIOD_2 = 400;
+const unsigned long DISPLAY_PERIOD = 100;
 
-const unsigned long GCD_PERIOD = findGCD(DROP_PERIOD_1, DROP_PERIOD_2);
+const unsigned long GCD_PERIOD = findGCD(findGCD(DROP_PERIOD_1, DROP_PERIOD_2), DISPLAY_PERIOD);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -52,6 +53,8 @@ enum DropDot_States_1 {init1, fall1} dot_state_1;
 int DropDot_Tick_1(int state);
 enum DropDot_States_2 {init2, fall2} dot_state_2;
 int DropDot_Tick_2(int state);
+enum Display_States {display_init, display_update} display_state;
+int Display_Tick(int state);
 
 void TimerISR() {
   //TODO: sample inputs here
@@ -93,6 +96,11 @@ int main(void) {
     tasks[i].period = DROP_PERIOD_2;
     tasks[i].elapsedTime = tasks[i].period;
     tasks[i].TickFct = &DropDot_Tick_2;
+    ++i;
+    tasks[i].state = display_init;
+    tasks[i].period = DISPLAY_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &Display_Tick;
 
     TimerSet(GCD_PERIOD);
     TimerOn();
@@ -103,6 +111,31 @@ int main(void) {
         sleep_mode();
     }
     return 0;
+}
+
+int Display_Tick(int state){
+    switch (state){
+        case display_init:
+            state = display_update;
+            break;
+        case display_update:
+            state = display_update;
+            break;
+        default:
+            state = display_init;
+            break;
+    }
+
+    switch (state){
+        case display_init: 
+            break;
+        case display_update:
+            updateDisplay(screen);
+            break;
+        default:
+            break;
+    }
+    return state;
 }
 
 int DropDot_Tick_2(int state){
@@ -132,7 +165,6 @@ int DropDot_Tick_2(int state){
                 row2 = 0;
             }
             setPixel(screen, row2, col2);
-            updateDisplay(screen);
             break;
         default:
             break;
@@ -167,7 +199,6 @@ int DropDot_Tick_1(int state){
                 row1 = 0;
             }
             setPixel(screen, row1, col1);
-            updateDisplay(screen);
             break;
         default:
             break;
