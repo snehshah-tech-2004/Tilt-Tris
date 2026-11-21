@@ -33,13 +33,11 @@
 #define NUM_DEVICES     4
 
 // Driver Functions
+
 void SPI_Init(void){
     // Set MOSI, SCK, and CS as output
     MAX_DDR |= (1 << MAX_MOSI) | (1 << MAX_SCK) | (1 << MAX_CS);
-    MAX_PORT |= (1 << MAX_CS); // Set CS high (inactive)
-
-    // Enable SPI, Set as Master, and Set Clock Rate (fck/16)
-    // SPCR = (1 << SPE) | (1 << MSTR) | (1 << SPR0); // Not needed as it is slow
+    MAX_PORT |= (1 << MAX_CS); // Set CS high (latch)
 
     // Enable SPI, Set as Master, and Set Clock Rate (fck/2)
     SPCR |= 0b01010000;
@@ -47,7 +45,7 @@ void SPI_Init(void){
 }
 
 void sendByte(uint8_t data){
-    SPDR = data; // Loading data into the SPI data reg
+    SPDR = data;
     while (!(SPSR & (1 << SPIF))); // Waiting for datatransmission to complete
 }
 
@@ -61,17 +59,19 @@ void sendAll(uint8_t reg, uint8_t data) {
 }
 
 void setRow(uint8_t row, const uint8_t* buffer) {
-    if (row > 7) return; // Invalid row
-    MAX_PORT &= ~(1 << MAX_CS); // Set CS low (active)
+    if (row > 7) return;
+    MAX_PORT &= ~(1 << MAX_CS);
     for (int8_t i = NUM_DEVICES - 1; i >= 0; i--) {
-        sendByte(row + 1); // MAX7219 rows are 1+
+        sendByte(row + 1);
         sendByte(buffer[i]);
     }
-    MAX_PORT |= (1 << MAX_CS); // Set CS high (latch)
+    MAX_PORT |= (1 << MAX_CS);
 }
 
 void setIntensity(uint8_t intensity) {
-    if (intensity > 15) intensity = 15; // Intensity range 0-15
+    if (intensity > 15) {
+        intensity = 15;
+    } // Intensity range 0-15
     sendAll(REG_INTENSITY, intensity);
 }
 
