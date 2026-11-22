@@ -160,6 +160,28 @@ uint16_t rotatePiece(uint8_t index, uint16_t bitmap){
     return result;
 }
 
+bool isRowFull(uint8_t* board, uint8_t row){
+    for (int i = 0; i <= 7; i++){
+        if (!getPixel(board, row, i)){
+            return false;
+        }
+    }
+    return true;
+}
 
+uint8_t clearFullRows(uint8_t* board){
+    int8_t row = 31;
+    uint16_t count = 0;
+    while (row >= 0){
+        if (isRowFull(board, row)){
+            deleteRow(board, row);
+            count++;
+        }
+        else{
+            row--;      
+        }
+    }
+    return count;
+}
 
 #endif

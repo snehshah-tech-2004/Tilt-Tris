@@ -26,6 +26,7 @@ uint8_t screen[32] = {0};
 unsigned int JOY_X = 0;
 unsigned int JOY_Y = 0;
 unsigned int JOY_SW = 0;
+uint16_t score = 0;
 Piece cur;
 
 // TODO: Change this depending on which exercise you are doing.
@@ -95,7 +96,7 @@ int main(void) {
 
     unsigned char i = 0;
     ledmatrix8x8_init();
-    setIntensity(5);
+    setIntensity(1);
     ADC_init();
 
     cur.index = 6;
@@ -197,6 +198,7 @@ int Gravity_Tick(int state){
             }
             else{
                 lockPiece(board, cur.bitmap, cur.row, cur.col);
+                score += clearFullRows(board);
                 if (!spawnPiece(board, &cur)){
                     clearScreen(board);
                     spawnPiece(board, &cur);
