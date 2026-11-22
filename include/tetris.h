@@ -15,7 +15,13 @@ const uint16_t PIECE_I = 0x00F0;
 
 const uint16_t PIECES[7] = { PIECE_T, PIECE_O, PIECE_S, PIECE_Z, PIECE_L, PIECE_J, PIECE_I};
 
-void drawPiece(uint8_t* fb, uint16_t bitmap, uint8_t row, uint8_t col){
+uint8_t board[32] = {0};
+uint8_t screen[32] = {0};
+uint16_t curBitmap = 0;
+int8_t curRow = 0;
+int8_t curCol = 0;
+
+void drawPiece(uint8_t* fb, uint16_t bitmap, int8_t row, int8_t col){
     for (int i = 0; i <=3; i++){
         for (int j = 0; j <= 3; j++){
             uint8_t index = i*4 + j;
@@ -108,5 +114,11 @@ bool canPlace(uint8_t* board, uint16_t bitmap, int8_t row, int8_t col){
     return true;
 }
 
+void renderScreen(void){
+    for (int i = 0; i <= 31; i++){
+        screen[i] = board[i];
+    }
+    drawPiece(screen, curBitmap, curRow, curCol);
+}
 
 #endif

@@ -13,15 +13,24 @@ int main(void) {
     // uint8_t screen[32] = {0};
 
     // clearScreen(screen);
-    uint8_t board[32] = {0};
-    updateDisplay(board);
+    drawBorder(board);
+    curBitmap = PIECE_T;
+    curRow = 5;
+    curCol = 2;
+    renderScreen();
+    updateDisplay(screen);
+    _delay_ms(2000);
+    curRow = 12;
+    renderScreen();
+    updateDisplay(screen);
 
-    if (canPlace(board, PIECE_T, 30, -1)){
-        serial_println("True");
-    }
-    else{
-        serial_println("False");
-    }
+
+    // if (canPlace(board, PIECE_T, 30, -1)){
+    //     serial_println("True");
+    // }
+    // else{
+    //     serial_println("False");
+    // }
 
     while (1) {
     }
