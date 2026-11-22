@@ -15,11 +15,12 @@ const uint16_t PIECE_I = 0x00F0;
 
 const uint16_t PIECES[7] = { PIECE_T, PIECE_O, PIECE_S, PIECE_Z, PIECE_L, PIECE_J, PIECE_I};
 
-uint8_t board[32] = {0};
-uint8_t screen[32] = {0};
-uint16_t curBitmap = 0;
-int8_t curRow = 0;
-int8_t curCol = 0;
+typedef struct {
+    uint8_t  index;
+    uint16_t bitmap;
+    int8_t   row;
+    int8_t   col;
+} Piece;
 
 void drawPiece(uint8_t* fb, uint16_t bitmap, int8_t row, int8_t col){
     for (int i = 0; i <=3; i++){
@@ -114,11 +115,35 @@ bool canPlace(uint8_t* board, uint16_t bitmap, int8_t row, int8_t col){
     return true;
 }
 
-void renderScreen(void){
+void renderScreen(uint8_t* board, uint8_t* screen, uint16_t bitmap, int8_t row, int8_t col){
     for (int i = 0; i <= 31; i++){
         screen[i] = board[i];
     }
-    drawPiece(screen, curBitmap, curRow, curCol);
+    drawPiece(screen, bitmap, row, col);
+}
+
+void lockPiece(uint8_t* board, uint16_t bitmap, int8_t row, int8_t col){
+    drawPiece(board, bitmap, row, col);
+}
+
+// typedef struct {
+//     uint8_t  index;
+//     uint16_t bitmap;
+//     int8_t   row;
+//     int8_t   col;
+// } Piece;
+
+bool spawnPiece(uint8_t* board, Piece* p){
+    p->index = (p->index + 1) % 7;
+    p->bitmap = PIECES[p->index];
+    p->row = 0;
+    p->col = 2;
+    if (canPlace(board, p->bitmap, p->row, p->col)){
+        return true;
+    }
+    else{
+        return false; // game over
+    }
 }
 
 #endif
