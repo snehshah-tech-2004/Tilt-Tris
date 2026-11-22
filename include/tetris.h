@@ -2,6 +2,7 @@
 #define TETRIS_H
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "max7219.h"
 
 const uint16_t PIECE_T = 0x0072;
@@ -24,6 +25,17 @@ void drawPiece(uint8_t* fb, uint16_t bitmap, uint8_t row, uint8_t col){
         }
     }
 }
+
+// ROTATION IMP NOTES
+// Piece indexes in PIECES[]: 0=T 1=O 2=S 3=Z 4=L 5=J 6=I
+//
+// T, S, Z, L, J -> 3x3 box, center at (1,1)
+//     rotateRight3() / rotateLeft3()
+// I             -> 4x4 box
+//     rotateRight() / rotateLeft()
+// O             -> never rotate (stays the same)
+//
+// Bitmap layout: bit index = row*4 + col, row 0 = top, col 0 = left
 
 uint16_t rotateRight(uint16_t bitmap){
     uint16_t result = 0;
@@ -75,6 +87,25 @@ uint16_t rotateLeft3(uint16_t bitmap){
         }
     }
     return result;
+}
+
+bool canPlace(uint8_t* board, uint16_t bitmap, int8_t row, int8_t col){
+    for (int i = 0; i <= 3; i++){
+        for (int j = 0; j <= 3; j++){
+            uint8_t index = i*4 + j;
+            if ((bitmap >> index) & 1){
+                int8_t r = row + i;
+                int8_t c = col + j;
+                if (c < 0 || c > 7 || r > 31){
+                    return false;
+                }
+                if (getPixel(board, r, c)){
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 
