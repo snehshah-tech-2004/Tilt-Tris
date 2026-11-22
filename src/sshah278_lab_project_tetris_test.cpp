@@ -18,14 +18,19 @@
 #include "max7219.h"
 #include "helper.h"
 #include "tetris.h"
+#include "periph.h"
+#include "serialATmega.h"
 
 //TODO: declare variables for cross-task communication
 uint8_t board[32] = {0};
 uint8_t screen[32] = {0};
+unsigned int JOY_X = 0;
+unsigned int JOY_Y = 0;
+unsigned int JOY_SW = 0;
 Piece cur;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 2
+#define NUM_TASKS 5
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -37,8 +42,11 @@ typedef struct _task{
 
 //TODO: Define Periods for each task
 const unsigned long DISPLAY_PERIOD = 50;
+const unsigned long ADC_PERIOD = 50;
 const unsigned long GRAVITY_PERIOD = 500;
-const unsigned long GCD_PERIOD = findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD);
+const unsigned long LRSHIFT_PERIOD = 100;
+const unsigned long ROTATE_PERIOD = 100;
+const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -51,6 +59,15 @@ int Display_Tick(int state);
 
 enum Gravity_States {grav_init, grav_fall} gravity_state;
 int Gravity_Tick(int state);
+
+enum ADC_States {adc_init, adc_read} adc_state;
+int ADC_Tick(int state);
+
+enum LRShift_States {in_wait, in_left, in_right, in_hold} lrshift_state;
+int LRShift_Tick(int state);
+
+enum Rotate_States {rot_wait, rot_do, rot_hold} rotate_state;
+int Rotate_Tick(int state);
 
 void TimerISR() {
   //TODO: sample inputs here
@@ -65,7 +82,7 @@ void TimerISR() {
 
 int main(void) {
     //TODO: initialize all your inputs and ouputs
-    DDRC |= 0b00000000;   // 
+    DDRC |= 0b00000000;   // vrx, vry, sw
     DDRB |= 0b00101100;   // CLK, CS Din
     DDRD |= 0b00000000;   // 
 
@@ -76,6 +93,8 @@ int main(void) {
     unsigned char i = 0;
     ledmatrix8x8_init();
     setIntensity(5);
+    ADC_init();
+    serial_init(9600);
 
     cur.index = 6;
     spawnPiece(board, &cur);
@@ -86,6 +105,21 @@ int main(void) {
     // tasks[0].elapsedTime = ...
     // tasks[0].TickFct = &task1_tick_function;
 
+    tasks[i].state = adc_init;
+    tasks[i].period = ADC_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &ADC_Tick;
+    ++i;
+    tasks[i].state = in_wait;
+    tasks[i].period = LRSHIFT_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &LRShift_Tick;
+    ++i;
+    tasks[i].state = rot_wait;
+    tasks[i].period = ROTATE_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &Rotate_Tick;
+    ++i;
     tasks[i].state = grav_init;
     tasks[i].period = GRAVITY_PERIOD;
     tasks[i].elapsedTime = tasks[i].period;
@@ -161,6 +195,136 @@ int Gravity_Tick(int state){
                     spawnPiece(board, &cur);
                 }
             }
+            break;
+        default:
+            break;
+    }
+    return state;
+}
+
+int ADC_Tick(int state){
+    switch (state){
+        case adc_init:
+            state = adc_read;
+            break;
+        case adc_read:
+            state = adc_read;
+            break;
+        default:
+            state = adc_init;
+            break;
+    }
+
+    switch (state){
+        case adc_init:
+            break;
+        case adc_read:
+            JOY_X = ADC_read(0);
+            JOY_Y = ADC_read(1);
+            JOY_SW = ADC_read(2);
+            serial_println(JOY_X);
+            serial_println(JOY_Y);
+            serial_println(JOY_SW);
+            break;
+    }
+    return state;
+}
+
+int LRShift_Tick(int state){
+    switch (state){
+        case in_wait:
+            if (JOY_X >= 300 && JOY_X <= 700){
+                state = in_wait;
+            }
+            else if (JOY_X < 300){
+                state = in_left;
+            }
+            else if (JOY_X > 700){
+                state = in_right;
+            }
+            break;
+        case in_left:
+            state = in_hold;
+            break;
+        case in_right:
+            state = in_hold;
+            break;
+        case in_hold:
+            if (JOY_X >= 300 && JOY_X <= 700){
+                state = in_wait;
+            }
+            else if (JOY_X < 300){
+                state = in_hold;
+            }
+            else if (JOY_X > 700){
+                state = in_hold;
+            }
+            break;
+        default:
+            state = in_wait;
+            break;
+    }
+
+    switch (state){
+        case in_wait:
+            break;
+        case in_left:
+            if (canPlace(board, cur.bitmap, cur.row, cur.col - 1)){
+                cur.col = cur.col - 1;
+            }
+            break;
+        case in_right:
+            if (canPlace(board, cur.bitmap, cur.row, cur.col + 1)){
+                cur.col = cur.col + 1;
+            }
+            break;
+        case in_hold:
+            break;
+        default:
+            break;
+    }
+
+    return state;
+}
+
+int Rotate_Tick(int state){
+    switch(state){
+        case rot_wait: 
+            if (JOY_Y >= 300 && JOY_Y <= 700){
+                state = rot_wait;
+            }
+            else if (JOY_Y < 300){
+                state = rot_do;
+            }
+            break;
+        case rot_do:
+            state = rot_hold;
+            break;
+        case rot_hold:
+            if (JOY_Y >= 300 && JOY_Y <= 700){
+                state = rot_wait;
+            }
+            else {
+                state = rot_hold;
+            }
+            break;
+        default:
+            state = rot_wait;
+            break;
+    }
+
+    switch (state){
+        case rot_wait:
+            break;
+        case rot_do:
+        {
+            uint16_t newBitmap = rotatePiece(cur.index, cur.bitmap);
+            if (canPlace(board, newBitmap, cur.row, cur.col)){
+                cur.bitmap = newBitmap;
+            }
+            break;
+        }
+        case rot_hold:
             break;
         default:
             break;

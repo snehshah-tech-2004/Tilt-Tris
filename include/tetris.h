@@ -146,4 +146,18 @@ bool spawnPiece(uint8_t* board, Piece* p){
     }
 }
 
+uint16_t rotatePiece(uint8_t index, uint16_t bitmap){
+    uint16_t result = bitmap;
+    if (index == 0 || index == 2 || index == 3 || index == 4 || index == 5){
+        result = rotateRight3(bitmap);
+    }
+    else if (index == 1){
+        result = bitmap;
+    }
+    else if (index == 6){
+        result = rotateRight(bitmap);
+    }
+    return result;
+}
+
 #endif
