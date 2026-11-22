@@ -13,6 +13,8 @@
 #include <avr/interrupt.h>
 #include <util/delay.h>
 #include <avr/sleep.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include "timerISR.h"
 #include "max7219.h"
@@ -95,11 +97,17 @@ int main(void) {
     PORTD |= 0b00000000;  //
 
     unsigned char i = 0;
+
     ledmatrix8x8_init();
     setIntensity(1);
     ADC_init();
 
-    cur.index = 6;
+    unsigned int seed = 0;
+    for (uint8_t k = 0; k < 8; k++){
+        seed ^= (ADC_read(3) << k);      // floating pin noise
+    }
+    srand(seed);
+
     spawnPiece(board, &cur);
 
     //TODO: Initialize tasks here

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include "max7219.h"
 
 const uint16_t PIECE_T = 0x0072;
@@ -134,7 +135,8 @@ void lockPiece(uint8_t* board, uint16_t bitmap, int8_t row, int8_t col){
 // } Piece;
 
 bool spawnPiece(uint8_t* board, Piece* p){
-    p->index = (p->index + 1) % 7;
+    // p->index = (p->index + 1) % 7;
+    p->index = rand() % 7;
     p->bitmap = PIECES[p->index];
     p->row = 0;
     p->col = 2;
