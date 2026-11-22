@@ -25,7 +25,7 @@ uint8_t screen[32] = {0};
 Piece cur;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 1
+#define NUM_TASKS 2
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -37,7 +37,8 @@ typedef struct _task{
 
 //TODO: Define Periods for each task
 const unsigned long DISPLAY_PERIOD = 50;
-const unsigned long GCD_PERIOD = DISPLAY_PERIOD;
+const unsigned long GRAVITY_PERIOD = 500;
+const unsigned long GCD_PERIOD = findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -47,6 +48,9 @@ task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
 enum Display_States {display_init, display_update} display_state;
 int Display_Tick(int state);
+
+enum Gravity_States {grav_init, grav_fall} gravity_state;
+int Gravity_Tick(int state);
 
 void TimerISR() {
   //TODO: sample inputs here
@@ -82,6 +86,11 @@ int main(void) {
     // tasks[0].elapsedTime = ...
     // tasks[0].TickFct = &task1_tick_function;
 
+    tasks[i].state = grav_init;
+    tasks[i].period = GRAVITY_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &Gravity_Tick;
+    ++i;
     tasks[i].state = display_init;
     tasks[i].period = DISPLAY_PERIOD;
     tasks[i].elapsedTime = tasks[i].period;
@@ -118,6 +127,40 @@ int Display_Tick(int state){
         case display_update:
             renderScreen(board, screen, cur.bitmap, cur.row, cur.col);
             updateDisplay(screen);
+            break;
+        default:
+            break;
+    }
+    return state;
+}
+
+int Gravity_Tick(int state){
+    switch (state){
+        case grav_init:
+            state = grav_fall;
+            break;
+        case grav_fall:
+            state = grav_fall;
+            break;
+        default:
+            state = grav_init;
+            break;
+    }
+
+    switch (state){
+        case grav_init:
+            break;
+        case grav_fall:
+            if (canPlace(board, cur.bitmap, cur.row + 1, cur.col)){
+                cur.row = cur.row + 1;
+            }
+            else{
+                lockPiece(board, cur.bitmap, cur.row, cur.col);
+                if (!spawnPiece(board, &cur)){
+                    clearScreen(board);
+                    spawnPiece(board, &cur);
+                }
+            }
             break;
         default:
             break;
