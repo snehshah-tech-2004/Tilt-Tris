@@ -19,7 +19,6 @@
 #include "helper.h"
 #include "tetris.h"
 #include "periph.h"
-#include "serialATmega.h"
 
 //TODO: declare variables for cross-task communication
 uint8_t board[32] = {0};
@@ -30,7 +29,7 @@ unsigned int JOY_SW = 0;
 Piece cur;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 5
+#define NUM_TASKS 6
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -46,7 +45,8 @@ const unsigned long ADC_PERIOD = 50;
 const unsigned long GRAVITY_PERIOD = 500;
 const unsigned long LRSHIFT_PERIOD = 100;
 const unsigned long ROTATE_PERIOD = 100;
-const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD);
+const unsigned long DROP_PERIOD = 100;
+const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD), DROP_PERIOD);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -68,6 +68,9 @@ int LRShift_Tick(int state);
 
 enum Rotate_States {rot_wait, rot_do, rot_hold} rotate_state;
 int Rotate_Tick(int state);
+
+enum Drop_States {drop_init, drop_run} Drop_state;
+int Drop_Tick(int state);
 
 void TimerISR() {
   //TODO: sample inputs here
@@ -94,7 +97,6 @@ int main(void) {
     ledmatrix8x8_init();
     setIntensity(5);
     ADC_init();
-    serial_init(9600);
 
     cur.index = 6;
     spawnPiece(board, &cur);
@@ -114,6 +116,11 @@ int main(void) {
     tasks[i].period = LRSHIFT_PERIOD;
     tasks[i].elapsedTime = tasks[i].period;
     tasks[i].TickFct = &LRShift_Tick;
+    ++i;
+    tasks[i].state = drop_init;
+    tasks[i].period = DROP_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &Drop_Tick;
     ++i;
     tasks[i].state = rot_wait;
     tasks[i].period = ROTATE_PERIOD;
@@ -222,9 +229,6 @@ int ADC_Tick(int state){
             JOY_X = ADC_read(0);
             JOY_Y = ADC_read(1);
             JOY_SW = ADC_read(2);
-            serial_println(JOY_X);
-            serial_println(JOY_Y);
-            serial_println(JOY_SW);
             break;
     }
     return state;
@@ -325,6 +329,33 @@ int Rotate_Tick(int state){
             break;
         }
         case rot_hold:
+            break;
+        default:
+            break;
+    }
+    return state;
+}
+
+int Drop_Tick(int state){
+    switch (state){
+        case drop_init:
+            state = drop_run;
+            break;
+        case drop_run:
+            state = drop_run;
+            break;
+        default:
+            state = drop_init;
+            break;
+    }
+
+    switch (state){
+        case drop_init:
+            break;
+        case drop_run:
+            if (JOY_Y > 700 && canPlace(board, cur.bitmap, cur.row + 1, cur.col)){
+                cur.row = cur.row + 1;
+            }
             break;
         default:
             break;
