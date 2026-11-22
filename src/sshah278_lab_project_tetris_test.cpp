@@ -29,10 +29,11 @@ unsigned int JOY_X = 0;
 unsigned int JOY_Y = 0;
 unsigned int JOY_SW = 0;
 uint16_t score = 0;
+uint8_t paused = 0;
 Piece cur;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 6
+#define NUM_TASKS 7
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -49,7 +50,8 @@ const unsigned long GRAVITY_PERIOD = 500;
 const unsigned long LRSHIFT_PERIOD = 100;
 const unsigned long ROTATE_PERIOD = 100;
 const unsigned long DROP_PERIOD = 100;
-const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD), DROP_PERIOD);
+const unsigned long PAUSED_PERIOD = 50;
+const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD), DROP_PERIOD), PAUSED_PERIOD);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -75,6 +77,9 @@ int Rotate_Tick(int state);
 enum Drop_States {drop_init, drop_run} Drop_state;
 int Drop_Tick(int state);
 
+enum Pause_States {pa_wait, pa_toggle, pa_hold} Pause_state;
+int Pause_Tick(int state);
+
 void TimerISR() {
   //TODO: sample inputs here
 	for ( unsigned int i = 0; i < NUM_TASKS; i++ ) {                   // Iterate through each task in the task array
@@ -88,13 +93,13 @@ void TimerISR() {
 
 int main(void) {
     //TODO: initialize all your inputs and ouputs
-    DDRC |= 0b00000000;   // vrx, vry, sw
+    DDRC |= 0b00000000;   // Vrx, Vry, Sw
     DDRB |= 0b00101100;   // CLK, CS Din
     DDRD |= 0b00000000;   // 
 
     PORTC |= 0b00000000;  //
     PORTB |= 0b00000000;  //
-    PORTD |= 0b00000000;  //
+    PORTD |= 0b00010100;  // Internal pull ups for Pause/Reset buttons
 
     unsigned char i = 0;
 
@@ -120,6 +125,11 @@ int main(void) {
     tasks[i].period = ADC_PERIOD;
     tasks[i].elapsedTime = tasks[i].period;
     tasks[i].TickFct = &ADC_Tick;
+    ++i;
+    tasks[i].state = pa_wait;
+    tasks[i].period = PAUSED_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &Pause_Tick;
     ++i;
     tasks[i].state = in_wait;
     tasks[i].period = LRSHIFT_PERIOD;
@@ -185,6 +195,8 @@ int Display_Tick(int state){
 }
 
 int Gravity_Tick(int state){
+    if (paused) return state;
+
     switch (state){
         case grav_init:
             state = grav_fall;
@@ -245,6 +257,8 @@ int ADC_Tick(int state){
 }
 
 int LRShift_Tick(int state){
+    if (paused) return state;
+
     switch (state){
         case in_wait:
             if (JOY_X >= 300 && JOY_X <= 700){
@@ -302,6 +316,8 @@ int LRShift_Tick(int state){
 }
 
 int Rotate_Tick(int state){
+    if (paused) return state;
+
     switch(state){
         case rot_wait: 
             if (JOY_Y >= 300 && JOY_Y <= 700){
@@ -347,6 +363,8 @@ int Rotate_Tick(int state){
 }
 
 int Drop_Tick(int state){
+    if (paused) return state;
+    
     switch (state){
         case drop_init:
             state = drop_run;
@@ -366,6 +384,46 @@ int Drop_Tick(int state){
             if (JOY_Y > 700 && canPlace(board, cur.bitmap, cur.row + 1, cur.col)){
                 cur.row = cur.row + 1;
             }
+            break;
+        default:
+            break;
+    }
+    return state;
+}
+
+int Pause_Tick(int state){
+    switch (state){
+        case pa_wait:
+            if (!(PIND & (1 << PD2))){
+                state = pa_toggle;
+            }
+            else{
+                state = pa_wait;
+            }
+            break;
+        case pa_toggle:
+            state = pa_hold;
+            break;
+        case pa_hold:
+            if (!(PIND & (1 << PD2))){
+                state = pa_hold;
+            }
+            else{
+                state = pa_wait;
+            }
+            break;
+        default:
+            state = pa_wait;
+            break;
+    }
+
+    switch (state){
+        case pa_wait:
+            break;
+        case pa_toggle:
+            paused = !paused;
+            break;
+        case pa_hold:
             break;
         default:
             break;
