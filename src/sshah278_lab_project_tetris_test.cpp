@@ -33,7 +33,7 @@ uint8_t paused = 0;
 Piece cur;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 7
+#define NUM_TASKS 8
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -51,7 +51,8 @@ const unsigned long LRSHIFT_PERIOD = 100;
 const unsigned long ROTATE_PERIOD = 100;
 const unsigned long DROP_PERIOD = 100;
 const unsigned long PAUSED_PERIOD = 50;
-const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD), DROP_PERIOD), PAUSED_PERIOD);
+const unsigned long RESET_PERIOD = 50;
+const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD), DROP_PERIOD), PAUSED_PERIOD), RESET_PERIOD);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -80,6 +81,9 @@ int Drop_Tick(int state);
 enum Pause_States {pa_wait, pa_toggle, pa_hold} Pause_state;
 int Pause_Tick(int state);
 
+enum Reset_States {re_wait, re_do, re_hold} Reset_state;
+int Reset_Tick(int state);
+
 void TimerISR() {
   //TODO: sample inputs here
 	for ( unsigned int i = 0; i < NUM_TASKS; i++ ) {                   // Iterate through each task in the task array
@@ -89,6 +93,13 @@ void TimerISR() {
 		}
 		tasks[i].elapsedTime += GCD_PERIOD;                        // Increment the elapsed time by GCD_PERIOD
 	}
+}
+
+void resetGame(){
+    clearScreen(board);
+    score = 0;
+    paused = 0;
+    spawnPiece(board, &cur);
 }
 
 int main(void) {
@@ -130,6 +141,11 @@ int main(void) {
     tasks[i].period = PAUSED_PERIOD;
     tasks[i].elapsedTime = tasks[i].period;
     tasks[i].TickFct = &Pause_Tick;
+    ++i;
+    tasks[i].state = re_wait;
+    tasks[i].period = RESET_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &Reset_Tick;
     ++i;
     tasks[i].state = in_wait;
     tasks[i].period = LRSHIFT_PERIOD;
@@ -220,8 +236,7 @@ int Gravity_Tick(int state){
                 lockPiece(board, cur.bitmap, cur.row, cur.col);
                 score += clearFullRows(board);
                 if (!spawnPiece(board, &cur)){
-                    clearScreen(board);
-                    spawnPiece(board, &cur);
+                    resetGame();
                 }
             }
             break;
@@ -364,7 +379,7 @@ int Rotate_Tick(int state){
 
 int Drop_Tick(int state){
     if (paused) return state;
-    
+
     switch (state){
         case drop_init:
             state = drop_run;
@@ -431,66 +446,42 @@ int Pause_Tick(int state){
     return state;
 }
 
-// #include <avr/io.h>
-// #include <util/delay.h>
-// #include <serialATmega.h>
-// #include "max7219.h"
-// #include "tetris.h"
+int Reset_Tick(int state){
+    switch (state){
+        case re_wait:
+            if (!(PIND & (1 << PD4))){
+                state = re_do;
+            }
+            else{
+                state = re_wait;
+            }
+            break;
+        case re_do:
+            state = re_hold;
+            break;
+        case re_hold:
+            if (!(PIND & (1 << PD4))){
+                state = re_hold;
+            }
+            else{
+                state = re_wait;
+            }
+            break;
+        default:
+            state = re_wait;
+            break;
+    }
 
-// uint8_t board[32] = {0};
-// uint8_t screen[32] = {0};
-// uint16_t curBitmap = 0;
-// int8_t curRow = 0;
-// int8_t curCol = 0;
-
-// int main(void) {
-//     ledmatrix8x8_init();
-//     setIntensity(1);
-//     serial_init(9600);
-
-//     // uint16_t result = 0;
-//     // uint8_t screen[32] = {0};
-
-//     // clearScreen(board);
-//     // Piece cur;
-//     // cur.index = 6;
-
-//     // spawnPiece(board, &cur);                              // T aave
-//     // renderScreen(board, screen, cur.bitmap, cur.row, cur.col);
-//     // updateDisplay(screen);
-//     // _delay_ms(2000);
-
-//     // spawnPiece(board, &cur);                              // O aave
-//     // renderScreen(board, screen, cur.bitmap, cur.row, cur.col);
-//     // updateDisplay(screen);
-
-//     clearScreen(board);
-//     for (uint8_t r = 0; r < 0; r++){
-//         for (uint8_t c = 0; c < 8; c++){
-//             setPixel(board, r, c);
-//         }
-//     }
-
-//     Piece cur;
-//     cur.index = 6;
-//     bool ok = spawnPiece(board, &cur);
-
-//     renderScreen(board, screen, 0, 0, 0);     // bitmap 0 = piece nathi, fakt board
-//     if (!ok){
-//         for (uint8_t c = 0; c < 8; c++){
-//             setPixel(screen, 16, c);          // vachche ek line = game over
-//         }
-//     }
-//     updateDisplay(screen);
-
-
-//     // if (canPlace(board, PIECE_T, 30, -1)){
-//     //     serial_println("True");
-//     // }
-//     // else{
-//     //     serial_println("False");
-//     // }
-
-//     while (1) {
-//     }
-// }
+    switch (state){
+        case re_wait:
+            break;
+        case re_do:
+            resetGame();
+            break;
+        case re_hold:
+            break;
+        default:
+            break;
+    }
+    return state;
+}
