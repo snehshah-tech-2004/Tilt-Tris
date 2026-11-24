@@ -16,14 +16,20 @@
 #define D5 52
 #define E5 46
 #define G5 39
+#define B5 31
+#define C6 29
+#define D6 26
+#define FS5 41
+#define DS5 49
+#define GS4 74
+#define FS4 83  
+#define F5 44
+#define A5 35  
 
 typedef struct {
     uint8_t ocr;     // pitch (REST = shaanti)
     uint8_t ticks;   // lambai, 1 tick = 50 ms
 } Note;
-
-#define DS5 49
-#define GS4 74
 
 const Note TITLE_TUNE[] = {
     {E5,2},{DS5,2},{E5,2},{DS5,2},{E5,2},{B4,2},{D5,2},{C5,2},{A4,6},{REST,2},
@@ -33,9 +39,20 @@ const Note TITLE_TUNE[] = {
 const uint8_t TITLE_LEN = sizeof(TITLE_TUNE) / sizeof(Note);
 
 const Note PLAY_TUNE[] = {
-    {E5,6},{B4,3},{C5,3},{D5,6},{C5,3},{B4,3},{A4,5},{REST,1},{A4,3},{C5,3},
-    {E5,6},{D5,3},{C5,3},{B4,8},{REST,1},{C5,3},{D5,6},{E5,6},{C5,6},
-    {A4,5},{REST,1},{A4,5},{REST,1},{REST,6}
+    {G5,8},{REST,4},{D5,4},{G5,8},{REST,4},{D5,4},
+    {G5,4},{D5,4},{G5,4},{B5,4},{D6,8},
+    {REST,8},{C6,8},{REST,4},{A5,4},{C6,8},{REST,4},{A5,4},
+    {C6,4},{A5,4},{FS5,4},{A5,4},{D5,8},
+    {REST,8},{G5,4},{REST,4},{G5,12},{B5,4},{A5,4},{G5,4},
+    {A5,1},{REST,1},{A5,2},{G5,4},{FS5,12},{A5,4},{C6,4},{FS5,4},
+    {A5,4},{G5,3},{REST,1},{G5,12},{B5,4},{A5,4},{G5,4},
+    {A5,1},{REST,1},{A5,2},{G5,4},{FS5,12},{A5,4},{C6,4},{FS5,4},
+    {G5,3},{REST,1},{G5,4},{FS5,4},{E5,2},{FS5,2},{G5,3},{REST,1},{G5,4},{B5,4},{G5,2},{A5,2},
+    {B5,3},{REST,1},{B5,4},{D6,4},{B5,2},{C6,2},{D6,8},
+    {REST,8},{D5,16},{E5,14},{D5,2},
+    {C5,7},{REST,1},{C5,8},{B4,7},{REST,1},{B4,8},
+    {A4,7},{REST,1},{A4,8},{G4,4},{FS4,4},{E4,4},{FS4,4},
+    {G4,4},{REST,4},{A4,4},{REST,4},{B4,4}
 };
 const uint8_t PLAY_LEN = sizeof(PLAY_TUNE) / sizeof(Note);
 
@@ -58,7 +75,7 @@ void buzzerOn(uint8_t ocr){
 }
 
 void buzzerOff(void){
-    TCCR2B = 0;                             // timer band
+    TCCR2B = 0;                             // timer off
     TCCR2A = (1 << WGM21);                  // OC2B disconnect
     PORTD &= ~(1 << PD3);                   // pin low
 }

@@ -598,6 +598,8 @@ int Buzzer_Tick(int state){
     }
 
     switch (state){
+        case bz_wait:
+            break;
         case bz_play:
             if (gameState != lastMode){
                 if (gameState == GS_PAUSED){
@@ -620,16 +622,19 @@ int Buzzer_Tick(int state){
                             song = PLAY_TUNE;  
                             len = PLAY_LEN;  
                             loop = 1; 
+                            tempo = 1;
                             break;
                         case GS_LEVEL: 
                             song = LEVEL_TUNE; 
                             len = LEVEL_LEN; 
                             loop = 0; 
+                            tempo = 1;
                             break;
                         case GS_OVER:  
                             song = OVER_TUNE;  
                             len = OVER_LEN;  
                             loop = 0; 
+                            tempo = 1;
                             break;
                     }
                 }
