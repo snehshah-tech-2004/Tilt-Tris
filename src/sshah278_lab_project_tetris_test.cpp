@@ -20,6 +20,7 @@
 #include "helper.h"
 #include "tetris.h"
 #include "adc.h"
+#include "buzzer.h"
 
 //TODO: declare variables for cross-task communication
 uint8_t board[32] = {0};
@@ -38,7 +39,7 @@ uint8_t gameState = GS_START;
 uint8_t levelTicks = 0;
 
 // TODO: Change this depending on which exercise you are doing.
-#define NUM_TASKS 8
+#define NUM_TASKS 9
 
 //Task struct for concurrent synchSMs implmentations
 typedef struct _task{
@@ -57,7 +58,8 @@ const unsigned long ROTATE_PERIOD = 100;
 const unsigned long DROP_PERIOD = 100;
 const unsigned long PAUSED_PERIOD = 50;
 const unsigned long RESET_PERIOD = 50;
-const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD), DROP_PERIOD), PAUSED_PERIOD), RESET_PERIOD);
+const unsigned long BUZZER_PERIOD = 50;
+const unsigned long GCD_PERIOD = findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(findGCD(DISPLAY_PERIOD, GRAVITY_PERIOD), ADC_PERIOD), LRSHIFT_PERIOD), ROTATE_PERIOD), DROP_PERIOD), PAUSED_PERIOD), RESET_PERIOD), BUZZER_PERIOD);
 
 task tasks[NUM_TASKS]; // declared task array with NUM_TASKS amount of tasks
 
@@ -88,6 +90,9 @@ int Pause_Tick(int state);
 
 enum Reset_States {re_wait, re_do, re_hold} Reset_state;
 int Reset_Tick(int state);
+
+enum Buzz_States {bz_wait, bz_play} Buzzer_state;
+int Buzzer_Tick(int state);
 
 void TimerISR() {
   //TODO: sample inputs here
@@ -126,6 +131,7 @@ int main(void) {
     ledmatrix8x8_init();
     setIntensity(1);
     ADC_init();
+    buzzerInit();
 
     unsigned int seed = 0;
     for (uint8_t k = 0; k < 8; k++){
@@ -155,6 +161,11 @@ int main(void) {
     tasks[i].period = RESET_PERIOD;
     tasks[i].elapsedTime = tasks[i].period;
     tasks[i].TickFct = &Reset_Tick;
+    ++i;
+    tasks[i].state = bz_wait;
+    tasks[i].period = BUZZER_PERIOD;
+    tasks[i].elapsedTime = tasks[i].period;
+    tasks[i].TickFct = &Buzzer_Tick;
     ++i;
     tasks[i].state = in_wait;
     tasks[i].period = LRSHIFT_PERIOD;
@@ -524,13 +535,18 @@ int Pause_Tick(int state){
 }
 
 int Reset_Tick(int state){
+    static uint8_t lowCount = 0;
     switch (state){
         case re_wait:
             if (!(PIND & (1 << PD4))){
-                state = re_do;
+                lowCount++;
+                if (lowCount >= 3){
+                    lowCount = 0;
+                    state = re_do;
+                }
             }
             else{
-                state = re_wait;
+                lowCount = 0;
             }
             break;
         case re_do:
@@ -558,6 +574,92 @@ int Reset_Tick(int state){
             }
             break;
         case re_hold:
+            break;
+        default:
+            break;
+    }
+    return state;
+}
+
+int Buzzer_Tick(int state){
+    static const Note* song = 0;
+    static uint8_t len = 0, loop = 0, idx = 0, left = 0, lastMode = 255, tempo = 1;
+
+    switch (state){
+        case bz_wait: 
+            state = bz_play; 
+            break;
+        case bz_play:  
+            state = bz_play; 
+            break;
+        default:      
+            state = bz_wait; 
+            break;
+    }
+
+    switch (state){
+        case bz_play:
+            if (gameState != lastMode){
+                if (gameState == GS_PAUSED){
+                    buzzerOff();                       
+                }
+                else if (lastMode == GS_PAUSED && gameState == GS_PLAY){
+                    left = 0;                         
+                }
+                else{
+                    idx = 0; left = 0;
+                    buzzerOff();
+                    switch (gameState){
+                        case GS_START: 
+                            song = TITLE_TUNE; 
+                            len = TITLE_LEN; 
+                            loop = 1; 
+                            tempo = 3;
+                            break;
+                        case GS_PLAY:  
+                            song = PLAY_TUNE;  
+                            len = PLAY_LEN;  
+                            loop = 1; 
+                            break;
+                        case GS_LEVEL: 
+                            song = LEVEL_TUNE; 
+                            len = LEVEL_LEN; 
+                            loop = 0; 
+                            break;
+                        case GS_OVER:  
+                            song = OVER_TUNE;  
+                            len = OVER_LEN;  
+                            loop = 0; 
+                            break;
+                    }
+                }
+                lastMode = gameState;
+            }
+
+            if (gameState == GS_PAUSED || song == 0){
+                break;
+            }
+            if (left == 0){
+                if (idx >= len){
+                    if (loop){ 
+                        idx = 0; 
+                    }
+                    else { 
+                        buzzerOff(); 
+                        song = 0; 
+                        break; 
+                    }
+                }
+                Note n = song[idx++];
+                if (n.ocr == REST) {
+                    buzzerOff(); 
+                }
+                else {
+                    buzzerOn(n.ocr);
+                }
+                left = n.ticks * tempo;
+            }
+            left--;
             break;
         default:
             break;
