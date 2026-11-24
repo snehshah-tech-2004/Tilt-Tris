@@ -14,13 +14,12 @@
 #include <util/delay.h>
 #include <avr/sleep.h>
 #include <stdlib.h>
-#include <time.h>
 
 #include "timerISR.h"
 #include "max7219.h"
 #include "helper.h"
 #include "tetris.h"
-#include "periph.h"
+#include "adc.h"
 
 //TODO: declare variables for cross-task communication
 uint8_t board[32] = {0};
@@ -506,7 +505,8 @@ int Pause_Tick(int state){
             break;
         case pa_toggle:
             if (gameState == GS_START){
-                gameState = GS_PLAY;
+                levelTicks = 0;
+                gameState = GS_LEVEL;
             }
             else if (gameState == GS_PLAY){
                 gameState = GS_PAUSED;

@@ -30,16 +30,6 @@ unsigned char GetBit(unsigned char x, unsigned char k) {
    return ((x & (0x01 << k)) != 0);
 }
 
- 
-int nums[16] = {0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011, 0b1110111, 0b0011111, 0b1001110, 0b0111101, 0b1001111, 0b1000111 }; 
-// a  b  c  d  e  f  g
-
-void outNum(int num){
-	PORTD = nums[num] << 1;
-  	PORTB = SetBit(PORTB, 1 ,nums[num]&0x01);
-}
-
-
 //aFirst/Second: First range of values
 //bFirst/Second: Range of values to map to
 //inVal: value being mapped
