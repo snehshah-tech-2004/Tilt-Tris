@@ -29,8 +29,14 @@ unsigned int JOY_X = 0;
 unsigned int JOY_Y = 0;
 unsigned int JOY_SW = 0;
 uint16_t score = 0;
-uint8_t paused = 0;
+uint16_t rowsCleared = 0;
+uint8_t level = 1;
+unsigned int gravityInterval = 500;
 Piece cur;
+
+enum {GS_START, GS_PLAY, GS_PAUSED, GS_OVER, GS_LEVEL};
+uint8_t gameState = GS_START;
+uint8_t levelTicks = 0;
 
 // TODO: Change this depending on which exercise you are doing.
 #define NUM_TASKS 8
@@ -46,7 +52,7 @@ typedef struct _task{
 //TODO: Define Periods for each task
 const unsigned long DISPLAY_PERIOD = 50;
 const unsigned long ADC_PERIOD = 50;
-const unsigned long GRAVITY_PERIOD = 500;
+const unsigned long GRAVITY_PERIOD = 50;
 const unsigned long LRSHIFT_PERIOD = 100;
 const unsigned long ROTATE_PERIOD = 100;
 const unsigned long DROP_PERIOD = 100;
@@ -98,7 +104,11 @@ void TimerISR() {
 void resetGame(){
     clearScreen(board);
     score = 0;
-    paused = 0;
+    gameState = GS_START;
+    rowsCleared = 0;
+    level = 1;
+    gravityInterval = 500;
+    levelTicks = 0;
     spawnPiece(board, &cur);
 }
 
@@ -185,6 +195,7 @@ int main(void) {
 }
 
 int Display_Tick(int state){
+    static uint8_t blink = 0;
     switch (state){
         case display_init:
             state = display_update;
@@ -201,7 +212,45 @@ int Display_Tick(int state){
         case display_init: 
             break;
         case display_update:
-            renderScreen(board, screen, cur.bitmap, cur.row, cur.col);
+            if (gameState == GS_PLAY || gameState == GS_PAUSED){
+                renderScreen(board, screen, cur.bitmap, cur.row, cur.col);
+            }
+            else if (gameState == GS_START){
+                blink++;
+                if (blink >= 40){
+                    blink = 0;
+                }
+                clearScreen(screen);
+                if (blink < 20){
+                    drawWord(screen, WORD_TILT);
+                }
+                else {
+                    drawWord(screen, WORD_TRIS);
+                }
+            }
+            else if (gameState == GS_LEVEL){
+                uint8_t lv[4] = {9, 5, 21, (uint8_t)(11 + level)};
+                clearScreen(screen);
+                drawWord(screen, lv);
+                levelTicks++;
+                if (levelTicks >= 40){
+                    levelTicks = 0;
+                    gameState = GS_PLAY;
+                }
+            }
+            else{
+                blink++;
+                if (blink >= 40){
+                    blink = 0;
+                }
+                clearScreen(screen);
+                if (blink < 20){
+                    drawWord(screen, WORD_GAME);
+                }
+                else {
+                    drawWord(screen, WORD_OVER);
+                }
+            }
             updateDisplay(screen);
             break;
         default:
@@ -211,8 +260,10 @@ int Display_Tick(int state){
 }
 
 int Gravity_Tick(int state){
-    if (paused) return state;
+    static unsigned int gravCount = 0;
+    if (gameState != GS_PLAY) return state;
 
+    gravCount += GRAVITY_PERIOD;
     switch (state){
         case grav_init:
             state = grav_fall;
@@ -229,14 +280,32 @@ int Gravity_Tick(int state){
         case grav_init:
             break;
         case grav_fall:
-            if (canPlace(board, cur.bitmap, cur.row + 1, cur.col)){
-                cur.row = cur.row + 1;
-            }
-            else{
-                lockPiece(board, cur.bitmap, cur.row, cur.col);
-                score += clearFullRows(board);
-                if (!spawnPiece(board, &cur)){
-                    resetGame();
+            if (gravCount >= gravityInterval){
+                gravCount = 0;
+                if (canPlace(board, cur.bitmap, cur.row + 1, cur.col)){
+                    cur.row = cur.row + 1;
+                }
+                else{
+                    lockPiece(board, cur.bitmap, cur.row, cur.col);
+                    uint8_t n = clearFullRows(board);
+                    rowsCleared += n;
+                    score += n*2;
+                    uint8_t oldLevel = level;
+                    level = 1 + (rowsCleared / 2);
+                    if (level > 5){
+                        level = 5;
+                    }
+                    gravityInterval = 500 - ((level - 1) * 100);
+                    if (gravityInterval < 100){
+                        gravityInterval = 100;
+                    }
+                    if (!spawnPiece(board, &cur)){
+                        gameState = GS_OVER;
+                    }
+                    else if (level > oldLevel){
+                        levelTicks = 0;
+                        gameState = GS_LEVEL;
+                    }
                 }
             }
             break;
@@ -272,7 +341,7 @@ int ADC_Tick(int state){
 }
 
 int LRShift_Tick(int state){
-    if (paused) return state;
+    if (gameState != GS_PLAY) return state;
 
     switch (state){
         case in_wait:
@@ -331,7 +400,7 @@ int LRShift_Tick(int state){
 }
 
 int Rotate_Tick(int state){
-    if (paused) return state;
+    if (gameState != GS_PLAY) return state;
 
     switch(state){
         case rot_wait: 
@@ -378,7 +447,7 @@ int Rotate_Tick(int state){
 }
 
 int Drop_Tick(int state){
-    if (paused) return state;
+    if (gameState != GS_PLAY) return state;
 
     switch (state){
         case drop_init:
@@ -436,7 +505,15 @@ int Pause_Tick(int state){
         case pa_wait:
             break;
         case pa_toggle:
-            paused = !paused;
+            if (gameState == GS_START){
+                gameState = GS_PLAY;
+            }
+            else if (gameState == GS_PLAY){
+                gameState = GS_PAUSED;
+            }
+            else if (gameState == GS_PAUSED){
+                gameState = GS_PLAY;
+            }
             break;
         case pa_hold:
             break;
@@ -476,7 +553,9 @@ int Reset_Tick(int state){
         case re_wait:
             break;
         case re_do:
-            resetGame();
+            if (gameState != GS_START){
+                resetGame();
+            }
             break;
         case re_hold:
             break;
