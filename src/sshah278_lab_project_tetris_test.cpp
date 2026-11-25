@@ -282,8 +282,19 @@ int Display_Tick(int state){
                     }
                     drawWord(screen, w);
                 }
+                else if (lastRank != 0 && overTicks < 300){      // top 3 ma aavyo: 2 sec
+                    if (lastRank == 1){
+                        drawWord(screen, WORD_WIN);
+                    }
+                    else if (overTicks < 280){
+                        drawWord(screen, WORD_GOOD);
+                    }
+                    else{
+                        drawWord(screen, WORD_GAME);
+                    }
+                }
                 else{
-                    overTicks = 0;                      
+                    overTicks = 0;                    
                 }
                 overTicks++;
             }
@@ -344,7 +355,6 @@ int Gravity_Tick(int state){
                         gravityInterval = 100;
                     }
                     if (!spawnPiece(board, &cur)){
-                        insertScore(hi, score);
                         lastRank = insertScore(hi, score);
                         saveHighScores(hi);
                         overTicks = 0;
