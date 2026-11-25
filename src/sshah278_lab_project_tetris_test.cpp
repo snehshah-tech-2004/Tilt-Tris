@@ -28,7 +28,7 @@ uint8_t screen[32] = {0};
 unsigned int JOY_X = 0;
 unsigned int JOY_Y = 0;
 unsigned int JOY_SW = 0;
-uint16_t score = 0;
+
 uint16_t rowsCleared = 0;
 uint8_t level = 1;
 unsigned int gravityInterval = 500;
@@ -36,6 +36,9 @@ uint8_t sfxRequest = 0;
 Piece cur;
 
 uint16_t hi[3] = {0, 0, 0};
+uint16_t score = 0;
+uint8_t lastRank = 0;
+uint16_t overTicks = 0;
 
 enum {GS_START, GS_PLAY, GS_PAUSED, GS_OVER, GS_LEVEL};
 uint8_t gameState = GS_START;
@@ -117,6 +120,8 @@ void resetGame(){
     gravityInterval = 500;
     levelTicks = 0;
     sfxRequest = 0;
+    lastRank = 0;
+    overTicks = 0;
     spawnPiece(board, &cur);
 }
 
@@ -254,23 +259,33 @@ int Display_Tick(int state){
                 }
             }
             else{
-                blink++;
-                if (blink >= 60){
-                    blink = 0;
-                }
+                uint8_t w[4];
                 clearScreen(screen);
-                if (blink < 20){
+                if (overTicks < 20){
                     drawWord(screen, WORD_GAME);
                 }
-                else if (blink < 40){
+                else if (overTicks < 40){
                     drawWord(screen, WORD_OVER);
                 }
-                else {
-                    uint8_t sw[4];
-                    // scoreWord(score, sw);
-                    scoreWord(hi[0], sw);
-                    drawWord(screen, sw);
+                else if (overTicks < 80){
+                    scoreWord(score, w);
+                    drawWord(screen, w);
                 }
+                else if (overTicks < 260){
+                    uint8_t t = overTicks - 80;  
+                    uint8_t r = t / 60;                
+                    if ((t % 60) < 20){
+                        w[0] = 21; w[1] = 21; w[2] = 11 + r + 1; w[3] = 21; 
+                    }
+                    else{
+                        scoreWord(hi[r], w);
+                    }
+                    drawWord(screen, w);
+                }
+                else{
+                    overTicks = 0;                      
+                }
+                overTicks++;
             }
             updateDisplay(screen);
             break;
@@ -330,7 +345,9 @@ int Gravity_Tick(int state){
                     }
                     if (!spawnPiece(board, &cur)){
                         insertScore(hi, score);
+                        lastRank = insertScore(hi, score);
                         saveHighScores(hi);
+                        overTicks = 0;
                         gameState = GS_OVER;
                     }
                     else if (level > oldLevel){

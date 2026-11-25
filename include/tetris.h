@@ -281,19 +281,23 @@ void saveHighScores(uint16_t* hi){
     }
 }
 
-void insertScore(uint16_t* hi, uint16_t s){
+uint8_t insertScore(uint16_t* hi, uint16_t s){
     if (s > hi[0]){
         hi[2] = hi[1];
         hi[1] = hi[0];
         hi[0] = s;
+        return 1;
     }
     else if (s > hi[1]){
         hi[2] = hi[1];
         hi[1] = s;
+        return 2;
     }
     else if (s > hi[2]){
         hi[2] = s;
+        return 3;
     }
+    return 0;
 }
 
 #endif
