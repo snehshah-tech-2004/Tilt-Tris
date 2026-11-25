@@ -260,9 +260,12 @@ void drawScroll(uint8_t* fb, const uint8_t* msg, uint8_t len, uint16_t p){
     for (uint8_t sr = 0; sr < 32; sr++){
         int16_t v = (int16_t)sr + p - 32;     
         if (v < 0) continue;
+
         uint8_t li = v / 8;                   
-        uint8_t rr = v % 8;                    
+        uint8_t rr = v % 8;  
+
         if (li >= len || rr >= 6) continue;
+        
         uint8_t byte = FONT[msg[li]][rr];
         for (uint8_t c = 0; c < 6; c++){
             if ((byte >> (5 - c)) & 1){
