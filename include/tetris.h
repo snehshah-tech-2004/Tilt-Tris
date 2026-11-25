@@ -238,4 +238,23 @@ void drawWord(uint8_t* fb, const uint8_t* word){
     }
 }
 
+void scoreWord(uint16_t s, uint8_t* word){
+    if (s > 9999) s = 9999;
+    uint8_t d[4];
+    d[0] = (s / 1000) % 10;
+    d[1] = (s / 100) % 10;
+    d[2] = (s / 10) % 10;
+    d[3] = s % 10;
+    uint8_t leading = 1;
+    for (uint8_t k = 0; k < 4; k++){
+        if (leading && d[k] == 0 && k < 3){
+            word[k] = 21;              // agal na zero blank
+        }
+        else{
+            leading = 0;
+            word[k] = 11 + d[k];       // digit font
+        }
+    }
+}
+
 #endif

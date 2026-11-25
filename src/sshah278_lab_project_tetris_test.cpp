@@ -32,6 +32,7 @@ uint16_t score = 0;
 uint16_t rowsCleared = 0;
 uint8_t level = 1;
 unsigned int gravityInterval = 500;
+uint8_t sfxRequest = 0;
 Piece cur;
 
 enum {GS_START, GS_PLAY, GS_PAUSED, GS_OVER, GS_LEVEL};
@@ -113,6 +114,7 @@ void resetGame(){
     level = 1;
     gravityInterval = 500;
     levelTicks = 0;
+    sfxRequest = 0;
     spawnPiece(board, &cur);
 }
 
@@ -250,15 +252,20 @@ int Display_Tick(int state){
             }
             else{
                 blink++;
-                if (blink >= 40){
+                if (blink >= 60){
                     blink = 0;
                 }
                 clearScreen(screen);
                 if (blink < 20){
                     drawWord(screen, WORD_GAME);
                 }
-                else {
+                else if (blink < 40){
                     drawWord(screen, WORD_OVER);
+                }
+                else {
+                    uint8_t sw[4];
+                    scoreWord(score, sw);
+                    drawWord(screen, sw);
                 }
             }
             updateDisplay(screen);
@@ -298,13 +305,21 @@ int Gravity_Tick(int state){
                 else{
                     lockPiece(board, cur.bitmap, cur.row, cur.col);
                     uint8_t n = clearFullRows(board);
+
+                    if (n > 0) {
+                        sfxRequest = (n == 4) ? 2 : 1;
+                    }
+
                     rowsCleared += n;
-                    score += n*2;
+                    static const uint8_t pts[5] = {0, 1, 3, 5, 8};
+                    score += pts[n > 4 ? 4 : n];
+
                     uint8_t oldLevel = level;
-                    level = 1 + (rowsCleared / 2);
+                    level = 1 + (rowsCleared / 3);
                     if (level > 5){
                         level = 5;
                     }
+
                     gravityInterval = 500 - ((level - 1) * 100);
                     if (gravityInterval < 100){
                         gravityInterval = 100;
@@ -584,6 +599,8 @@ int Reset_Tick(int state){
 int Buzzer_Tick(int state){
     static const Note* song = 0;
     static uint8_t len = 0, loop = 0, idx = 0, left = 0, lastMode = 255, tempo = 1;
+    static const Note* sfx = 0;
+    static uint8_t sfxLen = 0, sfxIdx = 0, sfxLeft = 0;
 
     switch (state){
         case bz_wait: 
@@ -598,10 +615,9 @@ int Buzzer_Tick(int state){
     }
 
     switch (state){
-        case bz_wait:
-            break;
         case bz_play:
             if (gameState != lastMode){
+                sfx = 0;                                   // mode badlayo: effect cancel
                 if (gameState == GS_PAUSED){
                     buzzerOff();                       
                 }
@@ -613,32 +629,50 @@ int Buzzer_Tick(int state){
                     buzzerOff();
                     switch (gameState){
                         case GS_START: 
-                            song = TITLE_TUNE; 
-                            len = TITLE_LEN; 
-                            loop = 1; 
-                            tempo = 3;
+                            song = TITLE_TUNE; len = TITLE_LEN; loop = 1; tempo = 2; 
                             break;
                         case GS_PLAY:  
-                            song = PLAY_TUNE;  
-                            len = PLAY_LEN;  
-                            loop = 1; 
-                            tempo = 1;
+                            song = PLAY_TUNE;  len = PLAY_LEN;  loop = 1; tempo = 1; 
                             break;
                         case GS_LEVEL: 
-                            song = LEVEL_TUNE; 
-                            len = LEVEL_LEN; 
-                            loop = 0; 
-                            tempo = 1;
+                            song = LEVEL_TUNE; len = LEVEL_LEN; loop = 0; tempo = 1; 
                             break;
                         case GS_OVER:  
-                            song = OVER_TUNE;  
-                            len = OVER_LEN;  
-                            loop = 0; 
-                            tempo = 1;
+                            song = OVER_TUNE;  len = OVER_LEN;  loop = 0; tempo = 1; 
                             break;
                     }
                 }
                 lastMode = gameState;
+            }
+
+            if (sfxRequest){                               
+                if (gameState == GS_PLAY){
+                    sfx = (sfxRequest == 2) ? BIG_SFX : LINE_SFX;
+                    sfxLen = (sfxRequest == 2) ? BIG_LEN : LINE_LEN;
+                    sfxIdx = 0; sfxLeft = 0;
+                }
+                sfxRequest = 0;
+            }
+
+            if (sfx != 0){                                
+                if (sfxLeft == 0){
+                    if (sfxIdx >= sfxLen){
+                        sfx = 0;                           
+                        left = 0;                          
+                        buzzerOff();
+                        break;
+                    }
+                    Note n = sfx[sfxIdx++];
+                    if (n.ocr == REST){
+                        buzzerOff();
+                    }
+                    else{
+                        buzzerOn(n.ocr);
+                    }
+                    sfxLeft = n.ticks;
+                }
+                sfxLeft--;
+                break;
             }
 
             if (gameState == GS_PAUSED || song == 0){

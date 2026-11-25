@@ -62,6 +62,12 @@ const uint8_t LEVEL_LEN = sizeof(LEVEL_TUNE) / sizeof(Note);
 const Note OVER_TUNE[] = { {G4,6},{F4,6},{E4,6},{D4,6},{C4,18} };
 const uint8_t OVER_LEN = sizeof(OVER_TUNE) / sizeof(Note);
 
+const Note LINE_SFX[] = { {C5,2},{E5,2},{G5,2},{C6,4} };
+const uint8_t LINE_LEN = sizeof(LINE_SFX) / sizeof(Note);
+
+const Note BIG_SFX[] = { {C5,2},{E5,2},{G5,2},{C6,2},{G5,2},{C6,2},{E5,2},{C6,8} };
+const uint8_t BIG_LEN = sizeof(BIG_SFX) / sizeof(Note);
+
 void buzzerInit(void){
     DDRD |= (1 << PD3);
     TCCR2A = (1 << WGM21);
