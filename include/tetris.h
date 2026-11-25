@@ -251,6 +251,27 @@ void drawWord(uint8_t* fb, const uint8_t* word){
     }
 }
 
+const uint8_t MSG_LUCK[]  = {27,3,7,7,3,6,21, 9,28,26,29,21, 24,3,30,7,21, 7,8,2,3};  // BETTER LUCK NEXT TIME
+const uint8_t MSG_LUCK_LEN = sizeof(MSG_LUCK);
+const uint8_t MSG_NEWHI[] = {24,3,23,21, 25,8,0,25,21, 10,26,4,6,3};                    // NEW HIGH SCORE
+const uint8_t MSG_NEWHI_LEN = sizeof(MSG_NEWHI);
+
+void drawScroll(uint8_t* fb, const uint8_t* msg, uint8_t len, uint16_t p){
+    for (uint8_t sr = 0; sr < 32; sr++){
+        int16_t v = (int16_t)sr + p - 32;     
+        if (v < 0) continue;
+        uint8_t li = v / 8;                   
+        uint8_t rr = v % 8;                    
+        if (li >= len || rr >= 6) continue;
+        uint8_t byte = FONT[msg[li]][rr];
+        for (uint8_t c = 0; c < 6; c++){
+            if ((byte >> (5 - c)) & 1){
+                setPixel(fb, sr, 1 + c);
+            }
+        }
+    }
+}
+
 void scoreWord(uint16_t s, uint8_t* word){
     if (s > 9999) s = 9999;
     uint8_t d[4];

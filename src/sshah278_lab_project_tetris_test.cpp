@@ -282,19 +282,27 @@ int Display_Tick(int state){
                     }
                     drawWord(screen, w);
                 }
-                else if (lastRank != 0 && overTicks < 300){      // top 3 ma aavyo: 2 sec
-                    if (lastRank == 1){
-                        drawWord(screen, WORD_WIN);
-                    }
-                    else if (overTicks < 280){
-                        drawWord(screen, WORD_GOOD);
+                else if (lastRank == 1 && overTicks < 300){
+                    drawWord(screen, WORD_WIN);                       // 2 sec
+                }
+                else if (lastRank >= 2 && overTicks < 300){
+                    if (overTicks < 280) drawWord(screen, WORD_GOOD); 
+                    else                 drawWord(screen, WORD_GAME);
+                }
+                else if (lastRank <= 1){                             
+                    uint16_t start = (lastRank == 1) ? 300 : 260;
+                    const uint8_t* msg = (lastRank == 1) ? MSG_NEWHI : MSG_LUCK;
+                    uint8_t len = (lastRank == 1) ? MSG_NEWHI_LEN : MSG_LUCK_LEN;
+                    uint16_t p = (overTicks - start) / 2; 
+                    if (p >= (uint16_t)len * 8 + 32){
+                        overTicks = 0;                                
                     }
                     else{
-                        drawWord(screen, WORD_GAME);
+                        drawScroll(screen, msg, len, p);
                     }
                 }
                 else{
-                    overTicks = 0;                    
+                    overTicks = 0;                                   
                 }
                 overTicks++;
             }
