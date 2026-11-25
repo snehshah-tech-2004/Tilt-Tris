@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include "max7219.h"
+#include "eeprom.h"
 
 const uint16_t PIECE_T = 0x0072;
 const uint16_t PIECE_O = 0x0066;
@@ -248,12 +249,50 @@ void scoreWord(uint16_t s, uint8_t* word){
     uint8_t leading = 1;
     for (uint8_t k = 0; k < 4; k++){
         if (leading && d[k] == 0 && k < 3){
-            word[k] = 21;              // agal na zero blank
+            word[k] = 21;             
         }
         else{
             leading = 0;
-            word[k] = 11 + d[k];       // digit font
+            word[k] = 11 + d[k];      
         }
+    }
+}
+
+void loadHighScores(uint16_t* hi){
+    if (EEPROM_Read(0) != 0x55){
+        EEPROM_Update(0, 0x55);
+        for (uint8_t i = 0; i < 3; i++){
+            hi[i] = 0;
+            EEPROM_Update(1 + 2*i, 0);
+            EEPROM_Update(2 + 2*i, 0);
+        }
+    }
+    else{
+        for (uint8_t i = 0; i < 3; i++){
+            hi[i] = EEPROM_Read(1 + 2*i) | ((uint16_t)EEPROM_Read(2 + 2*i) << 8);
+        }
+    }
+}
+
+void saveHighScores(uint16_t* hi){
+    for (uint8_t i = 0; i < 3; i++){
+        EEPROM_Update(1 + 2*i, hi[i] & 0xFF);
+        EEPROM_Update(2 + 2*i, hi[i] >> 8);
+    }
+}
+
+void insertScore(uint16_t* hi, uint16_t s){
+    if (s > hi[0]){
+        hi[2] = hi[1];
+        hi[1] = hi[0];
+        hi[0] = s;
+    }
+    else if (s > hi[1]){
+        hi[2] = hi[1];
+        hi[1] = s;
+    }
+    else if (s > hi[2]){
+        hi[2] = s;
     }
 }
 

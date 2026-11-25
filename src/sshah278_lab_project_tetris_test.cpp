@@ -35,6 +35,8 @@ unsigned int gravityInterval = 500;
 uint8_t sfxRequest = 0;
 Piece cur;
 
+uint16_t hi[3] = {0, 0, 0};
+
 enum {GS_START, GS_PLAY, GS_PAUSED, GS_OVER, GS_LEVEL};
 uint8_t gameState = GS_START;
 uint8_t levelTicks = 0;
@@ -134,6 +136,7 @@ int main(void) {
     setIntensity(1);
     ADC_init();
     buzzerInit();
+    loadHighScores(hi);
 
     unsigned int seed = 0;
     for (uint8_t k = 0; k < 8; k++){
@@ -264,7 +267,8 @@ int Display_Tick(int state){
                 }
                 else {
                     uint8_t sw[4];
-                    scoreWord(score, sw);
+                    // scoreWord(score, sw);
+                    scoreWord(hi[0], sw);
                     drawWord(screen, sw);
                 }
             }
@@ -325,6 +329,8 @@ int Gravity_Tick(int state){
                         gravityInterval = 100;
                     }
                     if (!spawnPiece(board, &cur)){
+                        insertScore(hi, score);
+                        saveHighScores(hi);
                         gameState = GS_OVER;
                     }
                     else if (level > oldLevel){
@@ -617,7 +623,7 @@ int Buzzer_Tick(int state){
     switch (state){
         case bz_play:
             if (gameState != lastMode){
-                sfx = 0;                                   // mode badlayo: effect cancel
+                sfx = 0;                                  
                 if (gameState == GS_PAUSED){
                     buzzerOff();                       
                 }
