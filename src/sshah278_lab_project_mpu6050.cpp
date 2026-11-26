@@ -15,9 +15,9 @@ int main(void) {
         if (mpu_read_pitch(&raw)) {
             raw -= pitch_offset;
             filt = (filt * 3 + raw) / 4;
-            serial_println("pitch:"); serial_println(filt);
-            serial_println("zone:");  serial_println(tilt_zone(filt));
+            int8_t move = tilt_move(tilt_zone(filt));
+            if (move != 0) serial_println(move);
         }
-        _delay_ms(100);
+        _delay_ms(50);
     }
 }

@@ -138,4 +138,29 @@ static int8_t tilt_zone(int16_t deg) {
     return 0;
 }
 
+static uint8_t zone_ticks(int8_t zone) {
+    uint8_t z = (zone < 0) ? -zone : zone;
+    if (z == 1) return 6;
+    if (z == 2) return 3;
+    if (z == 3) return 1;
+    return 0;                                
+}
+
+static int8_t tilt_move(int8_t zone) {
+    static uint8_t count = 0;        
+    uint8_t need = zone_ticks(zone);
+
+    if (need == 0) {                 
+        count = 0;
+        return 0;
+    }
+
+    count++;
+    if (count >= need) {        
+        count = 0;
+        return (zone > 0) ? 1 : -1;  
+    }
+    return 0;                       
+}
+
 #endif
