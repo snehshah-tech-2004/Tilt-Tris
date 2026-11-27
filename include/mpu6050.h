@@ -52,7 +52,10 @@ static uint8_t i2c_start(uint8_t expected) {
 
 static void i2c_stop(void) {
     TWCR = (1 << TWINT) | (1 << TWSTO) | (1 << TWEN);
-    while (TWCR & (1 << TWSTO));
+    uint16_t t = 0;
+    while (TWCR & (1 << TWSTO)) {
+        if (++t == 0xFFFF) break;           // give up instead of hanging
+    }
 }
 
 static uint8_t i2c_write(uint8_t data, uint8_t expected) {
@@ -109,6 +112,7 @@ static uint8_t mpu_read_accel(int16_t* ax, int16_t* ay, int16_t* az){
 }
 
 static int16_t pitch_offset = 0;
+static int16_t roll_offset = 0;
 
 static uint8_t mpu_read_pitch(int16_t *deg) {
     int16_t ax, ay, az;
@@ -117,50 +121,27 @@ static uint8_t mpu_read_pitch(int16_t *deg) {
     return 1;
 }
 
+static uint8_t mpu_read_roll(int16_t *deg) {
+    int16_t ax, ay, az;
+    if (!mpu_read_accel(&ax, &ay, &az)) return 0;
+    *deg = (int16_t)(atan2f((float)ax, (float)az) * 57.2958f);
+    return 1;
+}
+
 static void mpu_calibrate(void) {
     int32_t sum = 0;
+    int32_t rsum = 0;
     int16_t d;
+    int16_t r;
     uint8_t n = 0;
     for (uint8_t i = 0; i < 32; i++) {
-        if (mpu_read_pitch(&d)) { sum += d; n++; }
+        if (mpu_read_pitch(&d) && mpu_read_roll(&r)) { sum += d; rsum += r; n++; }
         _delay_ms(10);
     }
-    if (n) pitch_offset = (int16_t)(sum / n);
-}
-
-static int8_t tilt_zone(int16_t deg) {
-    if (deg >  35) return  3;
-    if (deg >  20) return  2;
-    if (deg >   8) return  1;
-    if (deg < -35) return -3;
-    if (deg < -20) return -2;
-    if (deg < -8) return -1;
-    return 0;
-}
-
-static uint8_t zone_ticks(int8_t zone) {
-    uint8_t z = (zone < 0) ? -zone : zone;
-    if (z == 1) return 6;
-    if (z == 2) return 3;
-    if (z == 3) return 1;
-    return 0;                                
-}
-
-static int8_t tilt_move(int8_t zone) {
-    static uint8_t count = 0;        
-    uint8_t need = zone_ticks(zone);
-
-    if (need == 0) {                 
-        count = 0;
-        return 0;
+    if (n) {
+        pitch_offset = (int16_t)(sum / n);
+        roll_offset  = (int16_t)(rsum / n);
     }
-
-    count++;
-    if (count >= need) {        
-        count = 0;
-        return (zone > 0) ? 1 : -1;  
-    }
-    return 0;                       
 }
 
 #endif
