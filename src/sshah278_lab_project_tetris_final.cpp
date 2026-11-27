@@ -40,11 +40,17 @@ uint8_t mpuOK = 0;
 #define ROLL_DROP_OFF   12    
 #define FLICK_DELTA     12    
 #define ROLL_FLICK_MIN   6    
-#define ROLL_REARM       4    
+#define ROLL_REARM       4  
+
+uint8_t stackH = 0;
+#define DANGER1 12     // stack height where the music starts to speed up
+#define DANGER2 18
+#define DANGER3 24  
 
 int16_t rollFilt = 0;
 uint8_t mpuDrop = 0;          
-uint8_t mpuRotate = 0;        
+uint8_t mpuRotate = 0; 
+uint8_t joyOwns = 0;       
 
 uint16_t rowsCleared = 0;
 uint8_t level = 1;
@@ -143,6 +149,7 @@ void resetGame(){
     sfxRequest = 0;
     lastRank = 0;
     overTicks = 0;
+    stackH = 0;
     spawnPiece(board, &cur);
 }
 
@@ -376,6 +383,7 @@ int Gravity_Tick(int state){
                 else{
                     lockPiece(board, cur.bitmap, cur.row, cur.col);
                     uint8_t n = clearFullRows(board);
+                    stackH = stackHeight(board);
 
                     if (n > 0) {
                         sfxRequest = (n == 4) ? 2 : 1;
@@ -765,13 +773,29 @@ int Buzzer_Tick(int state){
                     }
                 }
                 Note n = song[idx++];
-                if (n.ocr == REST) {
+                uint8_t ocr = n.ocr;
+                uint8_t ticks = n.ticks * tempo;
+
+                if (song == PLAY_TUNE){
+                    static const uint8_t pctT[4]   = {100, 85, 70, 55};   // note length in %
+                    static const uint8_t pitchN[4] = {64, 60, 57, 54};    // /64: 1, 2, 3 semitones up
+                    uint8_t danger = 0;
+                    if (stackH >= DANGER3)      danger = 3;
+                    else if (stackH >= DANGER2) danger = 2;
+                    else if (stackH >= DANGER1) danger = 1;
+
+                    ticks = (n.ticks * pctT[danger] + 50) / 100;
+                    if (ticks < 1) ticks = 1;
+                    if (ocr != REST) ocr = (ocr * pitchN[danger]) / 64;
+                }
+
+                if (ocr == REST) {
                     buzzerOff(); 
                 }
                 else {
-                    buzzerOn(n.ocr);
+                    buzzerOn(ocr);
                 }
-                left = n.ticks * tempo;
+                left = ticks;
             }
             left--;
             break;
@@ -784,6 +808,7 @@ int Buzzer_Tick(int state){
 int MPU_Tick(int state){
     static int16_t filt = 0;
     static int8_t slot = 0;
+    static int8_t lastSlot = 0;
 
     static int16_t prev1 = 0, prev2 = 0;
     static uint8_t armed = 1;
@@ -816,6 +841,10 @@ int MPU_Tick(int state){
                     while (slot > -4 && filt < slot * TILT_STEP - TILT_STEP / 2 - TILT_HYST){
                         slot--;
                     }
+                    if (slot != lastSlot){
+                        lastSlot = slot;
+                        joyOwns = 0;         
+                    }
                 }
 
                 int16_t rr;
@@ -847,7 +876,11 @@ int MPU_Tick(int state){
                     prev1 = roll;
                 }
 
-                if (gameState == GS_PLAY && JOY_X >= 300 && JOY_X <= 700){
+                if (JOY_X < 300 || JOY_X > 700){
+                    joyOwns = 1;              
+                }
+
+                if (gameState == GS_PLAY && !joyOwns){
                     int8_t target = TILT_CENTER_COL - slot;
                     if (cur.col > target && canPlace(board, cur.bitmap, cur.row, cur.col - 1)){
                         cur.col = cur.col - 1;

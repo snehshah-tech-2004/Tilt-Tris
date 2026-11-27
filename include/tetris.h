@@ -336,4 +336,13 @@ uint8_t insertScore(uint16_t* hi, uint16_t s){
     return 0;
 }
 
+uint8_t stackHeight(uint8_t* board){
+    for (uint8_t r = 0; r < 32; r++){
+        for (uint8_t c = 0; c < 8; c++){
+            if (getPixel(board, r, c)) return 32 - r;
+        }
+    }
+    return 0;
+}
+
 #endif
